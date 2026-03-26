@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <link rel="stylesheet" type="text/css" href="style.css">
+    <!-- Bootstrap -->
+    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <meta charset="UTF-8">
+    <title>Micro:bit WebUSB Console</title>
+</head>
+
+<body>
+    <div class="container-fluid">
+
+        <div class="row">
+            <div class="col-8 mx-auto">
+                <a href="#" id="connect" class="btn btn-lg btn-success w-100">Connect Micro:bit</a>
+                <a href="#" id="disconnect" class="btn btn-lg btn-danger w-100 hidden">Disconnect Micro:bit</a>
+            </div>
+        </div>
+        <div id="controls" class="row">
+            <div class="col-8 mx-auto hidden">
+                <a href="#" id="send" class="btn btn-lg btn-primary w-50">Send "Test" to All</a>
+                <a href="#" id="clear" class="btn btn-lg btn-secondary w-50">Clear Console</a>
+            </div>
+        </div>
+        
+
+        <div class="row mt-3">
+            <div class="col-4 mx-auto">
+                <b>Micro:bit WebUSB Console</b>
+                <div id="console">
+                    Waiting for connection.
+                </div>
+            </div>
+            <div class="col-8 mx-auto">
+                <b>Current Temp:</b>
+                <span id="temp_value"></span>
+            </div>
+        </div>
+    </div>
+</body>
+
+<!--  Include the DAP support library and WebUSB support -->
+<script src="ubitwebusb.js"></script>
+
+<script>
+
+    // Append a line to the console frame
+    function consolePrintln(message) {
+        var con = document.getElementById("console")
+        con.appendChild(document.createTextNode(message))
+        con.appendChild(document.createElement("br"))
+        con.scrollTop = con.scrollHeight
+    }
+    function consolePrintlnBold(message) {
+        var con = document.getElementById("console")
+        let boldItem = document.createElement("b")
+        boldItem.innerHTML = message
+        con.appendChild(boldItem)
+        con.appendChild(document.createElement("br"))
+        con.scrollTop = con.scrollHeight
+    }
+
+    // List of connected devices (a single value could be used if only connecting to one device)
+    var connectedDevices = []
+
+    // Example event call-back handler
+    function uBitEventHandler(reason, device, data) {
+        switch(reason) {
+            case "connected":
+                consolePrintlnBold("Connected!");
+                connectedDevices.push(device);
+                // Show the disconnect button and other controls
+                document.getElementById("disconnect").classList.remove("hidden");
+                document.getElementById("controls").classList.remove("hidden");
+                // Hide the connect button
+                document.getElementById("connect").classList.add("hidden");
+                break
+            case "disconnected":
+                consolePrintlnBold("Disconnected");
+                connectedDevices = connectedDevices.filter( v => v != device);
+                // Hide the disconnect button and other controls
+                document.getElementById("disconnect").classList.add("hidden");
+                document.getElementById("controls").classList.add("hidden");
+                // Show the connect button
+                document.getElementById("connect").classList.remove("hidden");
+                break
+            case "connection failure":
+                consolePrintlnBold("Connection Failure");
+                break
+            case "error":
+                consolePrintlnBold("Error");
+                break
+            case "console": // This outputs any plain strings received
+                consolePrintln("Console Data: " + data.data);
+                break
+            case "graph-event": // 
+                consolePrintln(`Graph Event:  ${data.data} (for ${data.graph}${data.series.length?" / series "+data.series:""})`);
+                break
+            case "graph-data": // This outputs and key pair values received 
+                consolePrintln(`Graph Data: ${data.data} (for ${data.graph}${data.series.length?" / series "+data.series:""})`);
+                
+                // Get the received "temp"
+                if (data.graph === "temp") {
+                    // Set the value of the temp_value html element
+                    document.getElementById("temp_value").innerText = data.data;
+                }
+
+                break;
+        }
+    }
+
+    // Make the "go" button open the request devices box
+    document.getElementById("connect").addEventListener("click", () => uBitConnectDevice(uBitEventHandler));
+    document.getElementById("disconnect").addEventListener("click", () =>  { connectedDevices.forEach(d=>uBitDisconnect(d)); connectedDevices = [];});
+    document.getElementById("clear").addEventListener("click", () => { document.getElementById("console").innerHTML = "" });
+    document.getElementById("send").addEventListener("click", () => { connectedDevices.forEach( d=>uBitSend(d, "Test")) });
+
+
+</script>
+
+</html>
